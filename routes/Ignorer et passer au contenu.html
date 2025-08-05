@@ -1,0 +1,161 @@
+Ignorer et passer au contenu Historique de chat ChatGPT a dit : Pour envoyer les
+données d’un formulaire dans une base SQLite et à une adresse email spécifique
+avec Laravel (et éventuellement Livewire ou Filament), voici comment procéder :
+✅ Étape 1 : Créer le formulaire (Livewire ou classique Blade) Exemple avec
+Livewire : php artisan make:livewire ContactForm
+app/Http/Livewire/ContactForm.php : use Illuminate\Support\Facades\Mail; use
+App\Models\Contact; class ContactForm extends Component { public $name, $email,
+$message; public function submit() { // 1. Enregistrer dans la base SQLite
+Contact::create([ 'name' => $this->name, 'email' => $this->email, 'message' =>
+$this->message, ]); // 2. Envoyer par email
+Mail::to('destinataire@example.com')->send(new \App\Mail\ContactMail([ 'name' =>
+$this->name, 'email' => $this->email, 'message' => $this->message, ]));
+session()->flash('success', 'Message envoyé avec succès !'); $this->reset(); //
+Réinitialise le formulaire } public function render() { return
+view('livewire.contact-form'); } }
+resources/views/livewire/contact-form.blade.php :
+
+<form wire:submit.prevent="submit">
+    <input type="text" wire:model="name" placeholder="Nom" />
+    <input type="email" wire:model="email" placeholder="Email" />
+    <textarea wire:model="message" placeholder="Message"></textarea>
+    <button type="submit">Envoyer</button>
+</form>
+
+@if (session()->has('success'))
+<div>{{ session('success') }}</div>
+@endif ✅ Étape 2 : Créer la migration et modèle SQLite php artisan make:model
+Contact -m database/migrations/xxxx_xx_xx_create_contacts_table.php : public
+function up() { Schema::create('contacts', function (Blueprint $table) {
+$table->id(); $table->string('name'); $table->string('email');
+$table->text('message'); $table->timestamps(); }); } php artisan migrate ✅
+Étape 3 : Créer l’email (Mailable) php artisan make:mail ContactMail
+app/Mail/ContactMail.php : use Illuminate\Bus\Queueable; use
+Illuminate\Mail\Mailable; use Illuminate\Queue\SerializesModels; class
+ContactMail extends Mailable { use Queueable, SerializesModels; public $data;
+public function __construct($data) { $this->data = $data; } public function
+build() { return $this->subject('Nouveau message de contact')
+->view('emails.contact'); } } resources/views/emails/contact.blade.php :
+
+<p><strong>Nom :</strong> {{ $data['name'] }}</p>
+<p><strong>Email :</strong> {{ $data['email'] }}</p>
+<p><strong>Message :</strong><br />{{ $data['message'] }}</p>
+✅ Étape 4 : Configurer les emails (dans .env) Assure-toi d’avoir un service
+email : MAIL_MAILER=smtp MAIL_HOST=smtp.mailtrap.io MAIL_PORT=2525
+MAIL_USERNAME=xxxx MAIL_PASSWORD=xxxx MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=contact@monsite.com MAIL_FROM_NAME="Mon Site" Tu peux tester
+avec Mailtrap, Mailersend, Brevo, etc. Souhaites-tu que je t’aide à l’adapter
+pour Filament, ou tu restes avec Livewire classique ? Vous avez dit : adapter
+pour Filament ChatGPT a dit : Parfait ! Voici comment adapter ce formulaire pour
+Filament tout en enregistrant les données dans SQLite et en envoyant un email
+automatiquement : 🎯 Objectif : Créer un formulaire frontend/public avec
+Filament Forms (hors admin). Enregistrer dans la base SQLite (contacts). Envoyer
+les données à une adresse email. ✅ 1. Créer la table contacts et le modèle php
+artisan make:model Contact -m Migration :
+database/migrations/xxxx_create_contacts_table.php public function up() {
+Schema::create('contacts', function (Blueprint $table) { $table->id();
+$table->string('name'); $table->string('email'); $table->text('message');
+$table->timestamps(); }); } php artisan migrate ✅ 2. Créer le mail php artisan
+make:mail ContactMail app/Mail/ContactMail.php : use Illuminate\Mail\Mailable;
+class ContactMail extends Mailable { public $data; public function
+__construct($data) { $this->data = $data; } public function build() { return
+$this->subject('Nouveau message reçu') ->view('emails.contact'); } }
+resources/views/emails/contact.blade.php :
+
+<p><strong>Nom :</strong> {{ $data['name'] }}</p>
+<p><strong>Email :</strong> {{ $data['email'] }}</p>
+<p><strong>Message :</strong><br />{{ $data['message'] }}</p>
+✅ 3. Créer un composant Filament Form public (pas admin) php artisan
+make:livewire ContactPage ✅ 4. Ajouter le formulaire Filament dans Livewire
+app/Http/Livewire/ContactPage.php : namespace App\Http\Livewire; use
+App\Models\Contact; use Livewire\Component; use Filament\Forms; use
+Illuminate\Support\Facades\Mail; use App\Mail\ContactMail; class ContactPage
+extends Component implements Forms\Contracts\HasForms { use
+Forms\Concerns\InteractsWithForms; public $name, $email, $message; public
+function mount(): void { $this->form->fill([]); } protected function
+getFormSchema(): array { return [
+Forms\Components\TextInput::make('name')->required()->label('Nom'),
+Forms\Components\TextInput::make('email')->email()->required()->label('Email'),
+Forms\Components\Textarea::make('message')->required()->label('Message'), ]; }
+public function submit() { $data = $this->form->getState(); // 1. Enregistrement
+SQLite Contact::create($data); // 2. Envoi Email
+Mail::to('destinataire@example.com')->send(new ContactMail($data)); // 3.
+Réinitialisation $this->form->fill([]); session()->flash('success', 'Message
+envoyé avec succès.'); } public function render() { return
+view('livewire.contact-page'); } } ✅ 5. Créer la vue du composant
+resources/views/livewire/contact-page.blade.php :
+
+<div class="max-w-xl mx-auto p-4">
+    <form wire:submit.prevent="submit" class="space-y-4">
+        {{ $this->form }}
+
+        <button
+            type="submit"
+            class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+        >
+            Envoyer
+        </button>
+
+        @if (session()->has('success'))
+        <div class="text-green-600 mt-2">{{ session('success') }}</div>
+        @endif
+    </form>
+</div>
+✅ 6. Afficher la page dans une route routes/web.php : use
+App\Http\Livewire\ContactPage; Route::get('/contact', ContactPage::class); ✅ 7.
+Configuration mail dans .env MAIL_MAILER=smtp MAIL_HOST=smtp.mailtrap.io
+MAIL_PORT=2525 MAIL_USERNAME=your_mailtrap_username
+MAIL_PASSWORD=your_mailtrap_password MAIL_FROM_ADDRESS=contact@votresite.com
+MAIL_FROM_NAME="Votre Site" Souhaites-tu qu'on intègre ce formulaire dans le
+dashboard admin Filament aussi ? Ou tu veux le garder exclusivement public ?
+Vous avez dit : oui dashboard ChatGPT a dit : Super ! Voici comment ajouter ce
+formulaire de contact dans le tableau de bord admin de Filament tout en gardant
+l’enregistrement dans SQLite et l’envoi d’email : 🎯 Objectif : Ajouter une page
+Filament personnalisée (pas une Resource classique). Utiliser les Filament
+Forms. Enregistrer dans la table contacts. Envoyer un email au passage. ✅ 1.
+Assurez-vous d’avoir le modèle et la table contacts Si ce n’est pas encore fait
+: php artisan make:model Contact -m Dans la migration : $table->string('name');
+$table->string('email'); $table->text('message'); Puis : php artisan migrate ✅
+2. Créer un ContactMail (si pas encore fait) php artisan make:mail ContactMail
+✅ 3. Créer une Page personnalisée Filament php artisan make:filament-page
+ContactForm Cela crée : app/Filament/Pages/ContactForm.php
+resources/views/filament/pages/contact-form.blade.php ✅ 4. Ajouter le
+formulaire dans ContactForm.php app/Filament/Pages/ContactForm.php : namespace
+App\Filament\Pages; use Filament\Pages\Page; use Filament\Forms; use
+App\Models\Contact; use Illuminate\Support\Facades\Mail; use
+App\Mail\ContactMail; class ContactForm extends Page implements
+Forms\Contracts\HasForms { use Forms\Concerns\InteractsWithForms; protected
+static ?string $navigationIcon = 'heroicon-o-envelope'; protected static string
+$view = 'filament.pages.contact-form'; protected static ?string $navigationLabel
+= 'Formulaire de contact'; protected static ?string $title = 'Envoyer un
+message'; public $name, $email, $message; public function mount(): void {
+$this->form->fill([]); } protected function getFormSchema(): array { return [
+Forms\Components\TextInput::make('name')->required()->label('Nom'),
+Forms\Components\TextInput::make('email')->email()->required()->label('Email'),
+Forms\Components\Textarea::make('message')->required()->label('Message'), ]; }
+public function submit(): void { $data = $this->form->getState();
+Contact::create($data); Mail::to('destinataire@example.com')->send(new
+ContactMail($data)); $this->form->fill([]); session()->flash('success', 'Message
+envoyé avec succès.'); } } ✅ 5. Modifier la vue
+resources/views/filament/pages/contact-form.blade.php
+<x-filament::page>
+    <form wire:submit.prevent="submit" class="space-y-4 max-w-xl">
+        {{ $this->form }}
+
+        <x-filament::button type="submit"> Envoyer </x-filament::button>
+
+        @if (session()->has('success'))
+        <div class="text-green-600">{{ session('success') }}</div>
+        @endif
+    </form>
+</x-filament::page>
+✅ 6. (Optionnel) Personnaliser le menu dans le dashboard Tu peux modifier
+l’ordre, le nom, ou cacher la page pour certains rôles si nécessaire dans :
+protected static ?string $navigationGroup = 'Contact'; ✅ 7. Configurer l’email
+dans .env si ce n’est pas encore fait : MAIL_MAILER=smtp
+MAIL_HOST=smtp.mailtrap.io MAIL_PORT=2525 MAIL_USERNAME=xxx MAIL_PASSWORD=xxx
+MAIL_FROM_ADDRESS=admin@tonsite.com MAIL_FROM_NAME="Filament Contact"
+Souhaites-tu aussi : Ajouter la liste des contacts envoyés dans le dashboard
+avec une Resource Filament ? Ou seulement garder le formulaire ? Demander à
+ChatGPT Aucun fichier choisiAucun fichier choisi ChatGPT peut faire des erreurs.
+Envisagez de vérifier les informations importantes.
